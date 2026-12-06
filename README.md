@@ -9,7 +9,7 @@ Standalone Telegram activity-giveaway bot built with Aiogram 3, SQLite and Pillo
 - Only verified participants earn points in the group hosting that giveaway.
 - Normal message: +0.5 points. Reply: +1.4 points.
 - SQLite persistence and duplicate-update protection.
-- Image leaderboard through /prize; /score supports own score or a reply to a user's message.
+- Image leaderboard through /prize; image-based /score and /rank cards work in the hosting group (reply to a member's message to inspect them) and in the owner's DM.
 - /giveaway, /endgiveaway and /help owner controls.
 
 ## Setup
@@ -31,7 +31,7 @@ Standalone Telegram activity-giveaway bot built with Aiogram 3, SQLite and Pillo
 3. Owner forwards the announcement to the group and pins it.
 4. Members tap Join Giveaway, open the bot DM, join the channel and main community, then verify.
 5. Verified members earn points from messages in the hosting group.
-6. Owner uses /prize in the bot DM for the image leaderboard and /endgiveaway to close the active giveaway.
+6. Use /prize for the image leaderboard and /score or /rank for an image rank card. Reply to a participant's message with /score to inspect their card. The owner can use /endgiveaway in the host group or bot DM.
 
 ## Current version notes
 - One active giveaway per group; scores are scoped to each giveaway.
