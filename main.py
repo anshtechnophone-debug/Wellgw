@@ -197,12 +197,12 @@ async def verify_handler(call: CallbackQuery):
     uid = call.from_user.id
     try:
         cm = await bot.get_chat_member(REQUIRED_CHANNEL, uid)
-        channel_ok = cm.status not in ("left", "kicked")
+        channel_ok = cm.status in ("creator", "administrator", "member") or (cm.status == "restricted" and getattr(cm, "is_member", False))
     except Exception:
         channel_ok = False
     try:
         gm = await bot.get_chat_member(MAIN_GROUP_ID, uid)
-        group_ok = gm.status not in ("left", "kicked")
+        group_ok = gm.status in ("creator", "administrator", "member") or (gm.status == "restricted" and getattr(gm, "is_member", False))
     except Exception:
         group_ok = False
     if not channel_ok or not group_ok:
@@ -337,7 +337,7 @@ async def private_handler(message: Message):
         )
         return
     active = db.execute("SELECT * FROM giveaways WHERE status='active' ORDER BY id DESC LIMIT 1").fetchone()
-    if command.startswith(("/prize", "/score", "/giveaway", "/endgiveaway")) and not active:
+    if command.startswith(("/prize", "/score", "/rank", "/giveaway", "/endgiveaway")) and not active:
         await message.answer("There is no active giveaway.")
         return
     if command.startswith("/giveaway"):
@@ -349,7 +349,7 @@ async def private_handler(message: Message):
         db.execute("UPDATE giveaways SET status='ended',ended_at=? WHERE id=?", (int(time.time()), active["id"]))
         db.commit()
         await message.answer(f"🏁 Giveaway #{active['id']} ended. Use /prize for the final leaderboard.")
-    elif command.startswith("/score"):
+    elif command.startswith(("/score", "/rank")):
         target = message.reply_to_message.from_user if message.reply_to_message else message.from_user
         if not target:
             await message.answer("I couldn't identify that user.")
