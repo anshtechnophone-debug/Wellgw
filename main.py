@@ -231,7 +231,7 @@ async def verify_handler(call: CallbackQuery):
     except Exception:
         log.exception("Join notification failed")
     try:
-        await call.message.edit_text("✅ YOU'RE ENTERED!\n\nYour entry is confirmed. Host-group messages earn normal points. Main-community messages earn 1.2× if you are a member of @Random_Group_Chatv.")
+        await call.message.edit_text("✅ YOU'RE ENTERED!\n\nYour entry is confirmed. Host-group messages earn normal points. All main-community messages earn 1.2× points.")
     except Exception:
         pass
 
@@ -271,7 +271,7 @@ async def group_handler(message: Message):
 
     raw_text = (message.text or "").strip()
     if message.chat.id == MAIN_GROUP_ID:
-        # Main community messages are a bonus-scoring source only. Ignore commands here.
+        # Main community messages always earn 1.2× points. Ignore commands here.
         if raw_text.startswith("/"):
             return
         active_rows = db.execute("SELECT id FROM giveaways WHERE status='active'").fetchall()
@@ -397,7 +397,7 @@ async def private_handler(message: Message):
             rows = [("—", "No participants yet", "0 pts")]
         card = render_leaderboard(
             "GIVEAWAY LEADERBOARD", f"{active['host_chat_title']} • Giveaway #{active['id']}",
-            rows, "Host group +0.5 / +1.4  |  Main community 1.2× for bonus-group members"
+            rows, "Host group: +0.5 / +1.4  |  Main community: all messages ×1.2"
         )
         await message.answer_photo(BufferedInputFile(card, filename=f"giveaway-{active['id']}-leaderboard.png"))
     else:
