@@ -1,0 +1,38 @@
+# Wellgw — XYRON Giveaway Bot
+
+Standalone Telegram activity-giveaway bot built with Aiogram 3, SQLite and Pillow.
+
+## Features
+- Owner-only giveaway creation: send the exact text "giveaway start" in a group where the bot is an administrator.
+- Bot privately confirms the giveaway and sends the owner a ready-to-forward announcement with a Join Giveaway button.
+- Users open the bot in DM, join @xyronschannel and the main community group, then verify.
+- Only verified participants earn points in the group hosting that giveaway.
+- Normal message: +0.5 points. Reply: +1.4 points.
+- SQLite persistence and duplicate-update protection.
+- Image leaderboard through /prize; /score supports own score or a reply to a user's message.
+- /giveaway, /endgiveaway and /help owner controls.
+
+## Setup
+1. Create a Telegram bot with BotFather and obtain its token.
+2. Copy .env.example to .env; set BOT_TOKEN and OWNER_ID.
+3. Install Python 3.10+ and dependencies: pip install -r requirements.txt.
+4. Run: python3 main.py.
+
+## Telegram setup
+- Start the bot in private chat first, so it can DM the owner.
+- Add the bot to each giveaway group and make it an administrator with permission to read and send messages.
+- Ensure the bot receives all group messages (administrator status or disabled privacy mode).
+- Add it as an administrator to @xyronschannel and the main community group for reliable membership checks.
+- Set your numeric Telegram user ID in OWNER_ID.
+
+## Workflow
+1. Owner sends "giveaway start" in the group where the giveaway should run.
+2. Bot creates the giveaway and privately sends the owner a confirmation and ready-to-forward announcement.
+3. Owner forwards the announcement to the group and pins it.
+4. Members tap Join Giveaway, open the bot DM, join the channel and main community, then verify.
+5. Verified members earn points from messages in the hosting group.
+6. Owner uses /prize in the bot DM for the image leaderboard and /endgiveaway to close the active giveaway.
+
+## Current version notes
+- One active giveaway per group; scores are scoped to each giveaway.
+- The leaderboard is image-based. Individual /score details are currently text-based; image rank/score cards are planned for the next UI pass.
