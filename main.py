@@ -18,6 +18,7 @@ BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 OWNER_ID = int(os.getenv("OWNER_ID", "0"))
 MAIN_GROUP_ID = int(os.getenv("MAIN_GROUP_ID", "-1003801913218"))
 REQUIRED_CHANNEL = os.getenv("REQUIRED_CHANNEL", "@xyronschannel").strip()
+XYRON_BOT_URL = "https://t.me/xyronrobot"
 DB_PATH = os.getenv("DB_PATH", "data/giveaways.sqlite3")
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper(), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("wellgw")
@@ -79,6 +80,7 @@ def verify_keyboard(gid):
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📢 Join XYRON Channel", url=f"https://t.me/{REQUIRED_CHANNEL.lstrip('@')}")],
         [InlineKeyboardButton(text="💬 Join Main Community", url=f"https://t.me/{BOT_USERNAME}?start=checkgroup_{gid}")],
+        [InlineKeyboardButton(text="🤖 Start XYRON Bot", url=XYRON_BOT_URL)],
         [InlineKeyboardButton(text="✅ VERIFY & JOIN", callback_data=f"verify:{gid}")]
     ])
 
