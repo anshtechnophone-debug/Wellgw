@@ -119,26 +119,49 @@ def render_leaderboard(title, subtitle, rows, footer):
     im.save(out, format="PNG", optimize=True)
     return out.getvalue()
 
-def render_score_card(name, points, messages, replies, rank, giveaway_title):
-    width, height = 1000, 620
-    im = Image.new("RGB", (width, height), "#11162e")
+def render_score_card(name, points, messages, replies, rank, giveaway_title, username=""):
+    width, height = 1200, 520
+    im = Image.new("RGB", (width, height), "#1b1448")
     d = ImageDraw.Draw(im)
+
+    # Deep indigo gradient with a soft lavender glow.
     for y in range(height):
-        t = y / (height - 1)
-        a, b = (15, 20, 48), (58, 25, 88)
-        c = tuple(int(a[i] * (1-t) + b[i] * t) for i in range(3))
+        t = y / max(1, height - 1)
+        a, b = (27, 20, 72), (40, 28, 107)
+        c = tuple(int(a[i] * (1 - t) + b[i] * t) for i in range(3))
         d.line((0, y, width, y), fill=c)
-    d.rounded_rectangle((30, 28, width-30, height-28), radius=36, fill="#171e3a", outline="#7962df", width=3)
-    d.text((70, 62), "PLAYER RANK CARD", font=font(42, True), fill="#ffffff")
-    d.text((74, 124), giveaway_title[:62], font=font(23), fill="#b9c5ef")
-    d.rounded_rectangle((68, 190, width-68, 390), radius=28, fill="#252e51")
-    d.text((105, 222), clean_name(name), font=font(38, True), fill="#ffffff")
-    d.text((105, 295), f"RANK  #{rank}", font=font(31, True), fill="#ffd36e")
-    d.text((width-350, 286), f"{fmt_points(points)} PTS", font=font(34, True), fill="#7cf0d2")
-    d.rounded_rectangle((68, 420, 932, 530), radius=24, fill="#202744")
-    d.text((105, 445), f"MESSAGES  {messages}", font=font(25, True), fill="#ffffff")
-    d.text((535, 445), f"REPLIES  {replies}", font=font(25, True), fill="#ffffff")
-    d.text((74, 558), "HOST GROUP: +0.5 / +1.4  •  MAIN COMMUNITY: ALL MESSAGES ×1.2", font=font(18, True), fill="#aab5d9")
+    d.ellipse((820, -220, 1390, 350), fill="#302477")
+    d.rounded_rectangle((24, 22, width-24, height-22), radius=34, fill="#211956", outline="#7868d9", width=2)
+
+    # Header: profile identity and current giveaway points.
+    d.rounded_rectangle((58, 48, 146, 136), radius=28, fill="#493b91", outline="#9c8cff", width=2)
+    initials = "".join(part[0] for part in clean_name(name).split()[:2]).upper() or "?"
+    box = d.textbbox((0, 0), initials, font=font(34, True))
+    d.text((102 - (box[2]-box[0])/2, 92 - (box[3]-box[1])/2 - box[1]), initials, font=font(34, True), fill="#ffffff")
+    d.text((174, 50), clean_name(name), font=font(38, True), fill="#ffffff")
+    handle = "@" + username.lstrip("@") if username else "Telegram member"
+    d.text((176, 101), handle[:38], font=font(21), fill="#bdb5f0")
+    d.text((width-350, 52), "TOTAL POINTS", font=font(17, True), fill="#bdb5f0")
+    d.text((width-350, 79), fmt_points(points), font=font(48, True), fill="#8ef0d4")
+    d.text((60, 160), giveaway_title[:78], font=font(19), fill="#a9a0df")
+    d.line((58, 197, width-58, 197), fill="#51458f", width=2)
+
+    # Compact performance strip in place of unsupported level progress.
+    d.text((60, 218), "GIVEAWAY ACTIVITY", font=font(17, True), fill="#c6bef4")
+    d.text((width-340, 218), f"CURRENT RANK  #{rank}", font=font(20, True), fill="#ffd77b")
+
+    cards = [
+        (58, 265, 405, 425, "CHAT RANK", f"#{rank}", "in this giveaway"),
+        (426, 265, 773, 425, "MESSAGES", f"{messages:,}", "counted messages"),
+        (794, 265, 1141, 425, "REPLIES", f"{replies:,}", "reply messages"),
+    ]
+    for x1, y1, x2, y2, label, value, caption in cards:
+        d.rounded_rectangle((x1, y1, x2, y2), radius=24, fill="#30266d", outline="#55499e", width=1)
+        d.text((x1+24, y1+20), label, font=font(16, True), fill="#bdb5f0")
+        d.text((x1+24, y1+53), value, font=font(38, True), fill="#ffffff")
+        d.text((x1+24, y1+116), caption, font=font(16), fill="#aaa1df")
+
+    d.text((60, 454), "HOST GROUP: +0.5 / +1.4   •   MAIN COMMUNITY: ALL MESSAGES ×1.2", font=font(17, True), fill="#bdb5e8")
     out = io.BytesIO()
     im.save(out, format="PNG", optimize=True)
     return out.getvalue()
@@ -308,7 +331,7 @@ async def group_handler(message: Message):
             return
         card = render_score_card(
             target.full_name, score["points"], score["messages"], score["replies"],
-            user_rank(giveaway["id"], target.id), f"{giveaway['host_chat_title']} • Giveaway #{giveaway['id']}"
+            user_rank(giveaway["id"], target.id), f"{giveaway['host_chat_title']} • Giveaway #{giveaway['id']}", target.username
         )
         await message.reply_photo(BufferedInputFile(card, filename=f"rank-{target.id}.png"))
         return
@@ -388,7 +411,7 @@ async def private_handler(message: Message):
             return
         card = render_score_card(
             target.full_name, score["points"], score["messages"], score["replies"],
-            user_rank(active["id"], target.id), f"{active['host_chat_title']} • Giveaway #{active['id']}"
+            user_rank(active["id"], target.id), f"{active['host_chat_title']} • Giveaway #{active['id']}", target.username
         )
         await message.answer_photo(BufferedInputFile(card, filename=f"rank-{target.id}.png"))
     elif command.startswith("/prize"):
