@@ -18,6 +18,7 @@ BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 OWNER_ID = int(os.getenv("OWNER_ID", "0"))
 MAIN_GROUP_ID = int(os.getenv("MAIN_GROUP_ID", "-1003801913218"))
 REQUIRED_CHANNEL = os.getenv("REQUIRED_CHANNEL", "@xyronschannel").strip()
+BONUS_GROUP = os.getenv("BONUS_GROUP", "@Random_Group_Chatv").strip()
 XYRON_BOT_URL = "https://t.me/xyronrobot"
 DB_PATH = os.getenv("DB_PATH", "data/giveaways.sqlite3")
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper(), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -55,6 +56,7 @@ db.commit()
 bot = Bot(BOT_TOKEN)
 dp = Dispatcher()
 BOT_USERNAME = ""
+bonus_member_cache = {}
 
 def active_giveaway(chat_id):
     return db.execute("SELECT * FROM giveaways WHERE host_chat_id=? AND status='active' ORDER BY id DESC LIMIT 1", (chat_id,)).fetchone()
@@ -71,17 +73,34 @@ def clean_name(v):
 def is_owner(uid):
     return uid == OWNER_ID
 
+async def is_bonus_group_member(uid):
+    now = time.monotonic()
+    cached = bonus_member_cache.get(uid)
+    if cached and now - cached[0] < 120:
+        return cached[1]
+    try:
+        member = await bot.get_chat_member(BONUS_GROUP, uid)
+        is_member = member.status in ("creator", "administrator", "member") or (
+            member.status == "restricted" and getattr(member, "is_member", False)
+        )
+    except Exception as exc:
+        log.debug("Bonus group membership check failed for %s: %s", uid, exc)
+        is_member = False
+    bonus_member_cache[uid] = (now, is_member)
+    return is_member
+
 def join_keyboard(gid):
     return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="🎉 JOIN GIVEAWAY", url=f"https://t.me/{BOT_USERNAME}?start=join_{gid}")
+        InlineKeyboardButton(text="🎉 JOIN GIVEAWAY", url=f"https://t.me/{BOT_USERNAME}?start=join_{gid}", style="success")
     ]])
 
 def verify_keyboard(gid):
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="📢 Join XYRON Channel", url=f"https://t.me/{REQUIRED_CHANNEL.lstrip('@')}")],
-        [InlineKeyboardButton(text="💬 Join Main Community", url=f"https://t.me/{BOT_USERNAME}?start=checkgroup_{gid}")],
-        [InlineKeyboardButton(text="🤖 Start XYRON Bot", url=XYRON_BOT_URL)],
-        [InlineKeyboardButton(text="✅ VERIFY & JOIN", callback_data=f"verify:{gid}")]
+        [InlineKeyboardButton(text="📢 Join XYRON Channel", url=f"https://t.me/{REQUIRED_CHANNEL.lstrip('@')}", style="primary")],
+        [InlineKeyboardButton(text="💬 Join Main Community", url=f"https://t.me/{BOT_USERNAME}?start=checkgroup_{gid}", style="primary")],
+        [InlineKeyboardButton(text="🌟 Join Bonus Group (1.2×)", url="https://t.me/Random_Group_Chatv", style="success")],
+        [InlineKeyboardButton(text="🤖 Start XYRON Bot", url=XYRON_BOT_URL, style="primary")],
+        [InlineKeyboardButton(text="✅ VERIFY & JOIN", callback_data=f"verify:{gid}", style="success")]
     ])
 
 def font(size, bold=False):
@@ -138,7 +157,7 @@ def render_score_card(name, points, messages, replies, rank, giveaway_title):
     d.rounded_rectangle((68, 420, 932, 530), radius=24, fill="#202744")
     d.text((105, 445), f"MESSAGES  {messages}", font=font(25, True), fill="#ffffff")
     d.text((535, 445), f"REPLIES  {replies}", font=font(25, True), fill="#ffffff")
-    d.text((74, 558), "NORMAL +0.5  •  REPLY +1.4  •  XYRON GIVEAWAYS", font=font(18, True), fill="#aab5d9")
+    d.text((74, 558), "HOST GROUP: +0.5 / +1.4  •  MAIN COMMUNITY: 1.2× FOR BONUS-GROUP MEMBERS", font=font(18, True), fill="#aab5d9")
     out = io.BytesIO()
     im.save(out, format="PNG", optimize=True)
     return out.getvalue()
@@ -183,7 +202,7 @@ async def start_handler(message: Message):
             return
         await message.answer(
             "🎉 GIVEAWAY ENTRY\n\nComplete both requirements, then press VERIFY & JOIN.\n\n"
-            "1. Join @xyronschannel\n2. Join the main community group",
+            "1. Join @xyronschannel\n2. Join the main community group\n3. Join @Random_Group_Chatv for 1.2× points from main-community messages (optional)",
             reply_markup=verify_keyboard(gid)
         )
         return
@@ -257,9 +276,11 @@ async def group_handler(message: Message):
             "🎉 XYRON COMMUNITY GIVEAWAY 🎉\n\n"
             "Chat, earn points and climb the leaderboard!\n\n"
             "⭐ Normal message: +0.5 points\n"
-            "💬 Reply to a member: +1.4 points\n\n"
+            "💬 Reply to a member: +1.4 points\n"
+            "🌟 Main community messages: 1.2× for members of @Random_Group_Chatv\n\n"
             "Join @xyronschannel and the main community group, then verify through the JOIN GIVEAWAY button.\n"
-            "Points count in this giveaway's host group only."
+            "Join @Random_Group_Chatv for the main-community bonus.\n"
+            "Use /prize only in this giveaway group."
         )
         await owner_dm(
             f"✅ Giveaway #{gid} has started in {message.chat.title}.\n\n"
@@ -268,10 +289,36 @@ async def group_handler(message: Message):
         await owner_dm(announcement, join_keyboard(gid))
         return
 
+    raw_text = (message.text or "").strip()
+    if message.chat.id == MAIN_GROUP_ID:
+        # Main community messages are a bonus-scoring source only. Ignore commands here.
+        if raw_text.startswith("/"):
+            return
+        if not await is_bonus_group_member(user.id):
+            return
+        active_rows = db.execute("SELECT id FROM giveaways WHERE status='active'").fetchall()
+        replied = message.reply_to_message is not None
+        base_points = 1.4 if replied else 0.5
+        for active_row in active_rows:
+            gid = active_row["id"]
+            if not get_score(gid, user.id):
+                continue
+            inserted = db.execute(
+                "INSERT OR IGNORE INTO counted_messages(giveaway_id,chat_id,message_id) VALUES(?,?,?)",
+                (gid, message.chat.id, message.message_id)
+            )
+            if inserted.rowcount == 0:
+                continue
+            db.execute(
+                "UPDATE scores SET points=points+?,messages=messages+1,replies=replies+? WHERE giveaway_id=? AND user_id=?",
+                (base_points * 1.2, 1 if replied else 0, gid, user.id)
+            )
+        db.commit()
+        return
+
     giveaway = active_giveaway(message.chat.id)
     if not giveaway:
         return
-    raw_text = (message.text or "").strip()
     command = raw_text.split()[0].split("@")[0].lower() if raw_text.startswith("/") else ""
     if command in ("/score", "/rank"):
         target = message.reply_to_message.from_user if message.reply_to_message else user
@@ -293,7 +340,7 @@ async def group_handler(message: Message):
             rows = [("—", "No participants yet", "0 pts")]
         card = render_leaderboard(
             "GIVEAWAY LEADERBOARD", f"{giveaway['host_chat_title']} • Giveaway #{giveaway['id']}",
-            rows, "Normal +0.5  |  Reply +1.4  •  XYRON GIVEAWAYS"
+            rows, "Host group +0.5 / +1.4  |  Main community 1.2× for bonus-group members"
         )
         await message.reply_photo(BufferedInputFile(card, filename=f"giveaway-{giveaway['id']}-leaderboard.png"))
         return
@@ -335,7 +382,8 @@ async def private_handler(message: Message):
             "/prize — image leaderboard\n"
             "/score — your score; reply to a user's message with /score to inspect them\n"
             "/giveaway — active giveaway details\n"
-            "/endgiveaway — end the latest active giveaway"
+            "/endgiveaway — end the latest active giveaway\n"
+            "Main-community messages earn 1.2× for members of @Random_Group_Chatv; /prize is ignored in the main community."
         )
         return
     active = db.execute("SELECT * FROM giveaways WHERE status='active' ORDER BY id DESC LIMIT 1").fetchone()
@@ -371,7 +419,7 @@ async def private_handler(message: Message):
             rows = [("—", "No participants yet", "0 pts")]
         card = render_leaderboard(
             "GIVEAWAY LEADERBOARD", f"{active['host_chat_title']} • Giveaway #{active['id']}",
-            rows, "Normal +0.5  |  Reply +1.4  •  XYRON GIVEAWAYS"
+            rows, "Host group +0.5 / +1.4  |  Main community 1.2× for bonus-group members"
         )
         await message.answer_photo(BufferedInputFile(card, filename=f"giveaway-{active['id']}-leaderboard.png"))
     else:
