@@ -18,7 +18,6 @@ BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 OWNER_ID = int(os.getenv("OWNER_ID", "0"))
 MAIN_GROUP_ID = int(os.getenv("MAIN_GROUP_ID", "-1003801913218"))
 REQUIRED_CHANNEL = os.getenv("REQUIRED_CHANNEL", "@xyronschannel").strip()
-BONUS_GROUP = os.getenv("BONUS_GROUP", "@Random_Group_Chatv").strip()
 XYRON_BOT_URL = "https://t.me/xyronrobot"
 DB_PATH = os.getenv("DB_PATH", "data/giveaways.sqlite3")
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper(), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -56,7 +55,6 @@ db.commit()
 bot = Bot(BOT_TOKEN)
 dp = Dispatcher()
 BOT_USERNAME = ""
-bonus_member_cache = {}
 
 def active_giveaway(chat_id):
     return db.execute("SELECT * FROM giveaways WHERE host_chat_id=? AND status='active' ORDER BY id DESC LIMIT 1", (chat_id,)).fetchone()
@@ -73,22 +71,6 @@ def clean_name(v):
 def is_owner(uid):
     return uid == OWNER_ID
 
-async def is_bonus_group_member(uid):
-    now = time.monotonic()
-    cached = bonus_member_cache.get(uid)
-    if cached and now - cached[0] < 120:
-        return cached[1]
-    try:
-        member = await bot.get_chat_member(BONUS_GROUP, uid)
-        is_member = member.status in ("creator", "administrator", "member") or (
-            member.status == "restricted" and getattr(member, "is_member", False)
-        )
-    except Exception as exc:
-        log.debug("Bonus group membership check failed for %s: %s", uid, exc)
-        is_member = False
-    bonus_member_cache[uid] = (now, is_member)
-    return is_member
-
 def join_keyboard(gid):
     return InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text="🎉 JOIN GIVEAWAY", url=f"https://t.me/{BOT_USERNAME}?start=join_{gid}", style="success")
@@ -98,7 +80,6 @@ def verify_keyboard(gid):
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📢 Join XYRON Channel", url=f"https://t.me/{REQUIRED_CHANNEL.lstrip('@')}", style="primary")],
         [InlineKeyboardButton(text="💬 Join Main Community", url=f"https://t.me/{BOT_USERNAME}?start=checkgroup_{gid}", style="primary")],
-        [InlineKeyboardButton(text="🌟 Join Bonus Group (1.2×)", url="https://t.me/Random_Group_Chatv", style="success")],
         [InlineKeyboardButton(text="🤖 Start XYRON Bot", url=XYRON_BOT_URL, style="primary")],
         [InlineKeyboardButton(text="✅ VERIFY & JOIN", callback_data=f"verify:{gid}", style="success")]
     ])
@@ -157,7 +138,7 @@ def render_score_card(name, points, messages, replies, rank, giveaway_title):
     d.rounded_rectangle((68, 420, 932, 530), radius=24, fill="#202744")
     d.text((105, 445), f"MESSAGES  {messages}", font=font(25, True), fill="#ffffff")
     d.text((535, 445), f"REPLIES  {replies}", font=font(25, True), fill="#ffffff")
-    d.text((74, 558), "HOST GROUP: +0.5 / +1.4  •  MAIN COMMUNITY: 1.2× FOR BONUS-GROUP MEMBERS", font=font(18, True), fill="#aab5d9")
+    d.text((74, 558), "HOST GROUP: +0.5 / +1.4  •  MAIN COMMUNITY: ALL MESSAGES ×1.2", font=font(18, True), fill="#aab5d9")
     out = io.BytesIO()
     im.save(out, format="PNG", optimize=True)
     return out.getvalue()
@@ -201,8 +182,8 @@ async def start_handler(message: Message):
             await message.answer("This giveaway has ended or is unavailable.")
             return
         await message.answer(
-            "🎉 GIVEAWAY ENTRY\n\nComplete the required membership checks, then press VERIFY & JOIN. The bonus group is optional.\n\n"
-            "1. Join @xyronschannel\n2. Join the main community group\n3. Join @Random_Group_Chatv for 1.2× points from main-community messages (optional)",
+            "🎉 GIVEAWAY ENTRY\n\nComplete the required membership checks, then press VERIFY & JOIN.\n\n"
+            "1. Join @xyronschannel\n2. Join the main community group"
             reply_markup=verify_keyboard(gid)
         )
         return
@@ -277,9 +258,8 @@ async def group_handler(message: Message):
             "Chat, earn points and climb the leaderboard!\n\n"
             "⭐ Normal message: +0.5 points\n"
             "💬 Reply to a member: +1.4 points\n"
-            "🌟 Main community messages: 1.2× for members of @Random_Group_Chatv\n\n"
+            "🌟 Main community messages: 1.2× points for everyone\n\n"
             "Join @xyronschannel and the main community group, then verify through the JOIN GIVEAWAY button.\n"
-            "Join @Random_Group_Chatv for the main-community bonus.\n"
             "Use /prize only in this giveaway group."
         )
         await owner_dm(
@@ -293,8 +273,6 @@ async def group_handler(message: Message):
     if message.chat.id == MAIN_GROUP_ID:
         # Main community messages are a bonus-scoring source only. Ignore commands here.
         if raw_text.startswith("/"):
-            return
-        if not await is_bonus_group_member(user.id):
             return
         active_rows = db.execute("SELECT id FROM giveaways WHERE status='active'").fetchall()
         replied = message.reply_to_message is not None
@@ -340,7 +318,7 @@ async def group_handler(message: Message):
             rows = [("—", "No participants yet", "0 pts")]
         card = render_leaderboard(
             "GIVEAWAY LEADERBOARD", f"{giveaway['host_chat_title']} • Giveaway #{giveaway['id']}",
-            rows, "Host group +0.5 / +1.4  |  Main community 1.2× for bonus-group members"
+            rows, "Host group: +0.5 / +1.4  |  Main community: all messages ×1.2"
         )
         await message.reply_photo(BufferedInputFile(card, filename=f"giveaway-{giveaway['id']}-leaderboard.png"))
         return
@@ -383,7 +361,7 @@ async def private_handler(message: Message):
             "/score — your score; reply to a user's message with /score to inspect them\n"
             "/giveaway — active giveaway details\n"
             "/endgiveaway — end the latest active giveaway\n"
-            "Main-community messages earn 1.2× for members of @Random_Group_Chatv; /prize is ignored in the main community."
+            "All main-community messages earn 1.2× points; /prize is ignored in the main community."
         )
         return
     active = db.execute("SELECT * FROM giveaways WHERE status='active' ORDER BY id DESC LIMIT 1").fetchone()
