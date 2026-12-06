@@ -117,6 +117,38 @@ def render_leaderboard(title, subtitle, rows, footer):
     im.save(out, format="PNG", optimize=True)
     return out.getvalue()
 
+def render_score_card(name, points, messages, replies, rank, giveaway_title):
+    width, height = 1000, 620
+    im = Image.new("RGB", (width, height), "#11162e")
+    d = ImageDraw.Draw(im)
+    for y in range(height):
+        t = y / (height - 1)
+        a, b = (15, 20, 48), (58, 25, 88)
+        c = tuple(int(a[i] * (1-t) + b[i] * t) for i in range(3))
+        d.line((0, y, width, y), fill=c)
+    d.rounded_rectangle((30, 28, width-30, height-28), radius=36, fill="#171e3a", outline="#7962df", width=3)
+    d.text((70, 62), "PLAYER RANK CARD", font=font(42, True), fill="#ffffff")
+    d.text((74, 124), giveaway_title[:62], font=font(23), fill="#b9c5ef")
+    d.rounded_rectangle((68, 190, width-68, 390), radius=28, fill="#252e51")
+    d.text((105, 222), clean_name(name), font=font(38, True), fill="#ffffff")
+    d.text((105, 295), f"RANK  #{rank}", font=font(31, True), fill="#ffd36e")
+    d.text((width-350, 286), f"{fmt_points(points)} PTS", font=font(34, True), fill="#7cf0d2")
+    d.rounded_rectangle((68, 420, 932, 530), radius=24, fill="#202744")
+    d.text((105, 445), f"MESSAGES  {messages}", font=font(25, True), fill="#ffffff")
+    d.text((535, 445), f"REPLIES  {replies}", font=font(25, True), fill="#ffffff")
+    d.text((74, 558), "NORMAL +0.5  •  REPLY +1.4  •  XYRON GIVEAWAYS", font=font(18, True), fill="#aab5d9")
+    out = io.BytesIO()
+    im.save(out, format="PNG", optimize=True)
+    return out.getvalue()
+
+def user_rank(gid, uid):
+    row = db.execute(
+        "SELECT COUNT(*) + 1 AS rank FROM scores WHERE giveaway_id=? AND points > "
+        "(SELECT points FROM scores WHERE giveaway_id=? AND user_id=?)",
+        (gid, gid, uid)
+    ).fetchone()
+    return row["rank"] if row else 0
+
 def top_rows(gid, limit=10):
     records = db.execute(
         "SELECT * FROM scores WHERE giveaway_id=? ORDER BY points DESC,messages DESC,user_id ASC LIMIT ?",
@@ -237,6 +269,42 @@ async def group_handler(message: Message):
     giveaway = active_giveaway(message.chat.id)
     if not giveaway:
         return
+    raw_text = (message.text or "").strip()
+    command = raw_text.split()[0].split("@")[0].lower() if raw_text.startswith("/") else ""
+    if command in ("/score", "/rank"):
+        target = message.reply_to_message.from_user if message.reply_to_message else user
+        if not target or target.is_bot:
+            return
+        score = get_score(giveaway["id"], target.id)
+        if not score:
+            await message.reply("No verified entry or score found for this member.")
+            return
+        card = render_score_card(
+            target.full_name, score["points"], score["messages"], score["replies"],
+            user_rank(giveaway["id"], target.id), f"{giveaway['host_chat_title']} • Giveaway #{giveaway['id']}"
+        )
+        await message.reply_photo(BufferedInputFile(card, filename=f"rank-{target.id}.png"))
+        return
+    if command == "/prize":
+        _, rows = top_rows(giveaway["id"], 10)
+        if not rows:
+            rows = [("—", "No participants yet", "0 pts")]
+        card = render_leaderboard(
+            "GIVEAWAY LEADERBOARD", f"{giveaway['host_chat_title']} • Giveaway #{giveaway['id']}",
+            rows, "Normal +0.5  |  Reply +1.4  •  XYRON GIVEAWAYS"
+        )
+        await message.reply_photo(BufferedInputFile(card, filename=f"giveaway-{giveaway['id']}-leaderboard.png"))
+        return
+    if command == "/giveaway":
+        await message.reply(f"🎉 Giveaway #{giveaway['id']} is ACTIVE in {giveaway['host_chat_title']}.")
+        return
+    if command == "/endgiveaway":
+        if not is_owner(user.id):
+            return
+        db.execute("UPDATE giveaways SET status='ended',ended_at=? WHERE id=?", (int(time.time()), giveaway["id"]))
+        db.commit()
+        await owner_dm(f"🏁 Giveaway #{giveaway['id']} has ended in {giveaway['host_chat_title']}.")
+        return
     participant = get_score(giveaway["id"], user.id)
     if not participant:
         return
@@ -290,10 +358,11 @@ async def private_handler(message: Message):
         if not score:
             await message.answer("No verified entry or score found for this user.")
             return
-        await message.answer(
-            f"⭐ {target.full_name}\nPoints: {fmt_points(score['points'])}\n"
-            f"Messages: {score['messages']}\nReplies: {score['replies']}"
+        card = render_score_card(
+            target.full_name, score["points"], score["messages"], score["replies"],
+            user_rank(active["id"], target.id), f"{active['host_chat_title']} • Giveaway #{active['id']}"
         )
+        await message.answer_photo(BufferedInputFile(card, filename=f"rank-{target.id}.png"))
     elif command.startswith("/prize"):
         _, rows = top_rows(active["id"], 10)
         if not rows:
