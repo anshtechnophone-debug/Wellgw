@@ -201,7 +201,7 @@ async def start_handler(message: Message):
             await message.answer("This giveaway has ended or is unavailable.")
             return
         await message.answer(
-            "🎉 GIVEAWAY ENTRY\n\nComplete both requirements, then press VERIFY & JOIN.\n\n"
+            "🎉 GIVEAWAY ENTRY\n\nComplete the required membership checks, then press VERIFY & JOIN. The bonus group is optional.\n\n"
             "1. Join @xyronschannel\n2. Join the main community group\n3. Join @Random_Group_Chatv for 1.2× points from main-community messages (optional)",
             reply_markup=verify_keyboard(gid)
         )
@@ -250,7 +250,7 @@ async def verify_handler(call: CallbackQuery):
     except Exception:
         log.exception("Join notification failed")
     try:
-        await call.message.edit_text("✅ YOU'RE ENTERED!\n\nYour entry is confirmed. Messages in the giveaway group earn points.")
+        await call.message.edit_text("✅ YOU'RE ENTERED!\n\nYour entry is confirmed. Host-group messages earn normal points. Main-community messages earn 1.2× if you are a member of @Random_Group_Chatv.")
     except Exception:
         pass
 
