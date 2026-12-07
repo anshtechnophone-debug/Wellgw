@@ -64,6 +64,7 @@ BOT_USERNAME = ""
 # Premium custom emoji IDs supplied for the XYRON giveaway bot.
 # The giveaway-title emoji remains standard until its custom ID is provided.
 PREMIUM_EMOJI = {
+    "entry": "5208541126583136130",
     "game": "🎮",
     "points": '<tg-emoji emoji-id="5456140674028019486">⚡</tg-emoji>',
     "people": '<tg-emoji emoji-id="5350323906899112768">👥</tg-emoji>',
@@ -416,17 +417,15 @@ async def group_handler(message: Message):
         db.commit()
         gid = cur.lastrowid
         announcement = (
-            f"{PREMIUM_EMOJI['game']} <b>XYRON EXCLUSIVE GIVEAWAY</b> {PREMIUM_EMOJI['game']}\n\n"
-            "A premium community challenge starts now.\n"
-            "Stay active, engage with members, earn points, and rise through the leaderboard.\n\n"
+            f"{PREMIUM_EMOJI['entry']} <b>GIVEAWAY HAS BEEN STARTED!</b> {PREMIUM_EMOJI['winner']}\n\n"
             f"{PREMIUM_EMOJI['points']} <b>POINTS SYSTEM</b>\n"
             "▫️ Normal message — <b>+0.5 points</b>\n"
             "▫️ Reply to a member — <b>+1.4 points</b>\n"
             f"{PREMIUM_EMOJI['people']} Main community bonus — <b>1.2× points</b> for everyone\n\n"
-            f"{PREMIUM_EMOJI['rewards']} <b>EXCLUSIVE REWARDS</b>\n"
-            f"{PREMIUM_EMOJI['first']} <b>1st Place</b> — {PREMIUM_EMOJI['premium']} Premium\n"
-            f"{PREMIUM_EMOJI['second']} <b>2nd Place</b> — 100 Telegram Stars {PREMIUM_EMOJI['star']}\n"
-            f"{PREMIUM_EMOJI['third']} <b>3rd Place</b> — 70 Telegram Stars {PREMIUM_EMOJI['star']}\n\n"
+            f"{PREMIUM_EMOJI['rewards']} <b>RANK PRIZES</b>\n"
+            f"{PREMIUM_EMOJI['first']} 1st — {PREMIUM_EMOJI['premium']} Premium  "
+            f"{PREMIUM_EMOJI['second']} 2nd — 100 Stars  "
+            f"{PREMIUM_EMOJI['third']} 3rd — 70 Stars\n\n"
             f"{PREMIUM_EMOJI['timer']} <b>GIVEAWAY ENDS:</b> {format_ist(started + duration)}\n\n"
             f"{PREMIUM_EMOJI['participation']} Ready to participate? Tap the button below, join the required communities, and complete verification.\n\n"
             f"{PREMIUM_EMOJI['winner']} <b>Stay active. Earn more. Claim your reward.</b>\n"
