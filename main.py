@@ -79,7 +79,7 @@ def join_keyboard(gid):
 def verify_keyboard(gid):
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📢 Join XYRON Channel", url=f"https://t.me/{REQUIRED_CHANNEL.lstrip('@')}", style="primary")],
-        [InlineKeyboardButton(text="💬 Join Main Community", url=f"https://t.me/{BOT_USERNAME}?start=checkgroup_{gid}", style="primary")],
+        [InlineKeyboardButton(text="💬 Join Main Community", url="https://t.me/Random_Group_Chatv", style="primary")],
         [InlineKeyboardButton(text="🤖 Start XYRON Bot", url=XYRON_BOT_URL, style="primary")],
         [InlineKeyboardButton(text="✅ VERIFY & JOIN", callback_data=f"verify:{gid}", style="success")]
     ])
@@ -206,7 +206,7 @@ async def start_handler(message: Message):
             return
         await message.answer(
             "🎉 GIVEAWAY ENTRY\n\nComplete the required membership checks, then press VERIFY & JOIN.\n\n"
-            "1. Join @xyronschannel\n2. Join the main community group",
+            "1. Join https://t.me/xyronschannel\n2. Join https://t.me/Random_Group_Chatv",
             reply_markup=verify_keyboard(gid)
         )
         return
@@ -282,7 +282,7 @@ async def group_handler(message: Message):
             "⭐ Normal message: +0.5 points\n"
             "💬 Reply to a member: +1.4 points\n"
             "🌟 Main community messages: 1.2× points for everyone\n\n"
-            "Join @xyronschannel and the main community group, then verify through the JOIN GIVEAWAY button.\n"
+            "Join https://t.me/xyronschannel and https://t.me/Random_Group_Chatv, then verify through the JOIN GIVEAWAY button.\n"
             "Use /prize only in this giveaway group."
         )
         await owner_dm(
