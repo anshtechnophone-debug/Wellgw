@@ -205,6 +205,50 @@ def top_rows(gid, limit=10):
         rows.append((f"#{i}", clean_name(label), f"{fmt_points(r['points'])} pts"))
     return records, rows
 
+def render_countdown(giveaway):
+    width, height = 1000, 460
+    im = Image.new("RGB", (width, height), "#11162e")
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((24, 24, width-24, height-24), radius=30, fill="#171e3a", outline="#7962df", width=3)
+    left = max(0, giveaway["end_at"] - int(time.time()))
+    days, rem = divmod(left, 86400)
+    hours, rem = divmod(rem, 3600)
+    minutes, seconds = divmod(rem, 60)
+    d.text((65, 65), "GIVEAWAY COUNTDOWN", font=font(42, True), fill="#ffffff")
+    d.text((65, 135), f"#{giveaway['id']} • {giveaway['host_chat_title']}"[:55], font=font(24), fill="#b9c5ef")
+    d.text((65, 210), f"{days}d {hours}h {minutes}m {seconds}s", font=font(58, True), fill="#7cf0d2")
+    d.text((65, 305), "ENDS: " + format_ist(giveaway["end_at"]), font=font(28, True), fill="#ffffff")
+    d.text((65, 375), "1st: Premium | 2nd: 100 Telegram Stars | 3rd: 70 Telegram Stars", font=font(19, True), fill="#b9c5ef")
+    out = io.BytesIO()
+    im.save(out, format="PNG", optimize=True)
+    return out.getvalue()
+
+async def finish_giveaway(giveaway):
+    _, rows = top_rows(giveaway["id"], 10)
+    if not rows:
+        rows = [("—", "No participants", "0 pts")]
+    image_data = render_leaderboard("GIVEAWAY FINAL RESULTS", f"{giveaway['host_chat_title']} • Giveaway #{giveaway['id']}", rows, "Final leaderboard")
+    caption = "GIVEAWAY ENDED\n\n🥇 1st: Premium\n🥈 2nd: 100 Telegram Stars\n🥉 3rd: 70 Telegram Stars"
+    for chat_id in (giveaway["host_chat_id"], OWNER_ID):
+        try:
+            await bot.send_photo(chat_id, BufferedInputFile(image_data, filename=f"giveaway-{giveaway['id']}-final.png"), caption=caption)
+        except Exception:
+            log.exception("Final leaderboard delivery failed for %s", chat_id)
+
+async def expiry_worker():
+    while True:
+        try:
+            now = int(time.time())
+            due = db.execute("SELECT * FROM giveaways WHERE status='active' AND end_at<=?", (now,)).fetchall()
+            for giveaway in due:
+                changed = db.execute("UPDATE giveaways SET status='ended',ended_at=? WHERE id=? AND status='active'", (now, giveaway["id"])).rowcount
+                db.commit()
+                if changed:
+                    await finish_giveaway(giveaway)
+        except Exception:
+            log.exception("Expiry worker error")
+        await asyncio.sleep(20)
+
 async def owner_dm(text, markup=None):
     try:
         await bot.send_message(OWNER_ID, text, reply_markup=markup)
