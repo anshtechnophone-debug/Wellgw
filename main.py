@@ -337,9 +337,10 @@ async def start_handler(message: Message):
             await message.answer("This giveaway has ended or is unavailable.")
             return
         await message.answer(
-            "🎉 GIVEAWAY ENTRY\n\nComplete the required membership checks, then press VERIFY & JOIN.\n\n"
-            "1. Join https://t.me/xyronschannel\n2. Join https://t.me/Random_Group_Chatv",
-            reply_markup=verify_keyboard(gid)
+            '<tg-emoji emoji-id="5208541126583136130">🎉</tg-emoji> <b>GIVEAWAY ENTRY</b>\n\n'
+            'Please join the required channel and group to participate in the giveaway.',
+            reply_markup=verify_keyboard(gid),
+            parse_mode="HTML"
         )
         return
     await message.answer("Welcome to XYRON Giveaways! Tap JOIN GIVEAWAY on a giveaway post to enter.")
