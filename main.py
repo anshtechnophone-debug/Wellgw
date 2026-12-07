@@ -334,9 +334,15 @@ async def group_handler(message: Message):
         if old:
             await owner_dm(f"⚠️ A giveaway is already active in {message.chat.title} (#{old['id']}). End it before starting another.")
             return
+        parts = (message.text or "").strip().split()
+        duration = parse_duration(parts[2]) if len(parts) == 3 else DEFAULT_DURATION
+        if duration is None:
+            await message.reply("Use: giveaway start [duration], e.g. giveaway start 7d (maximum 90d).")
+            return
+        started = int(time.time())
         cur = db.execute(
-            "INSERT INTO giveaways(host_chat_id,host_chat_title,started_at,status) VALUES(?,?,?,'active')",
-            (message.chat.id, message.chat.title or "Telegram group", int(time.time()))
+            "INSERT INTO giveaways(host_chat_id,host_chat_title,started_at,end_at,status) VALUES(?,?,?,?, 'active')",
+            (message.chat.id, message.chat.title or "Telegram group", started, started + duration)
         )
         db.commit()
         gid = cur.lastrowid
@@ -346,6 +352,8 @@ async def group_handler(message: Message):
             "⭐ Normal message: +0.5 points\n"
             "💬 Reply to a member: +1.4 points\n"
             "🌟 Main community messages: 1.2× points for everyone\n\n"
+            "🏆 PRIZES\n🥇 1st: Premium\n🥈 2nd: 100 Telegram Stars\n🥉 3rd: 70 Telegram Stars\n\n"
+            f"⏳ Ends: {format_ist(started + duration)}\n\n"
             "Join https://t.me/xyronschannel and https://t.me/Random_Group_Chatv, then verify through the JOIN GIVEAWAY button.\n"
             "Use /prize only in this giveaway group."
         )
