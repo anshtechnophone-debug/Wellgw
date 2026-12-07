@@ -93,7 +93,7 @@ def is_owner(uid):
 
 def join_keyboard(gid):
     return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="🎉 JOIN GIVEAWAY", url=f"https://t.me/{BOT_USERNAME}?start=join_{gid}", style="success")
+        InlineKeyboardButton(text="✦ 💎 JOIN GIVEAWAY 💎 ✦", url=f"https://t.me/{BOT_USERNAME}?start=join_{gid}", style="success")
     ]])
 
 def verify_keyboard(gid):
@@ -392,15 +392,21 @@ async def group_handler(message: Message):
         db.commit()
         gid = cur.lastrowid
         announcement = (
-            "🎉 XYRON COMMUNITY GIVEAWAY 🎉\n\n"
-            "Chat, earn points and climb the leaderboard!\n\n"
-            "⭐ Normal message: +0.5 points\n"
-            "💬 Reply to a member: +1.4 points\n"
-            "🌟 Main community messages: 1.2× points for everyone\n\n"
-            "🏆 PRIZES\n🥇 1st: Premium\n🥈 2nd: 100 Telegram Stars\n🥉 3rd: 70 Telegram Stars\n\n"
-            f"⏳ Ends: {format_ist(started + duration)}\n\n"
-            "Join https://t.me/xyronschannel and https://t.me/Random_Group_Chatv, then verify through the JOIN GIVEAWAY button.\n"
-            "Use /prize only in this giveaway group."
+            "✦ 💎 XYRON EXCLUSIVE GIVEAWAY 💎 ✦\\n\\n"
+            "A premium community challenge starts now.\\n"
+            "Stay active, engage with members, earn points, and rise through the leaderboard.\\n\\n"
+            "⚡ POINTS SYSTEM\\n"
+            "▫️ Normal message — +0.5 points\\n"
+            "▫️ Reply to a member — +1.4 points\\n"
+            "✨ Main community bonus — 1.2× points for everyone\\n\\n"
+            "👑 EXCLUSIVE REWARDS\\n"
+            "🥇 1st Place — Premium\\n"
+            "🥈 2nd Place — 100 Telegram Stars ⭐\\n"
+            "🥉 3rd Place — 70 Telegram Stars ✨\\n\\n"
+            f"⏳ GIVEAWAY ENDS: {format_ist(started + duration)}\\n\\n"
+            "🚀 Ready to participate? Tap the button below, join the required communities, and complete verification.\\n\\n"
+            "🏆 Stay active. Earn more. Claim your reward.\\n"
+            "📊 Use /prize in this giveaway group to view the leaderboard."
         )
         await owner_dm(
             f"✅ Giveaway #{gid} has started in {message.chat.title}.\n\n"
