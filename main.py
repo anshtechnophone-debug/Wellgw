@@ -61,13 +61,17 @@ bot = Bot(BOT_TOKEN)
 dp = Dispatcher()
 BOT_USERNAME = ""
 
-# Premium custom emoji IDs copied from the XYRON Who's the Spy bot.
+# Premium custom emoji IDs supplied for the XYRON giveaway bot.
+# The giveaway-title emoji remains standard until its custom ID is provided.
 PREMIUM_EMOJI = {
-    "game": '<tg-emoji emoji-id="4972415571384599106">🎮</tg-emoji>',
-    "people": '<tg-emoji emoji-id="5262824294819317210">👥</tg-emoji>',
-    "timer": '<tg-emoji emoji-id="5222175229681343920">⏳</tg-emoji>',
-    "tick": '<tg-emoji emoji-id="5780463361175066565">✅</tg-emoji>',
-    "speaker": '<tg-emoji emoji-id="5361597938353067179">📢</tg-emoji>',
+    "game": "🎮",
+    "points": '<tg-emoji emoji-id="5456140674028019486">⚡</tg-emoji>',
+    "people": '<tg-emoji emoji-id="5350323906899112768">👥</tg-emoji>',
+    "rewards": '<tg-emoji emoji-id="5240137070676036395">👑</tg-emoji>',
+    "timer": '<tg-emoji emoji-id="6296123912191219153">⏳</tg-emoji>',
+    "participation": '<tg-emoji emoji-id="5258362837411045098">🚀</tg-emoji>',
+    "winner": '<tg-emoji emoji-id="5413566144986503832">🏆</tg-emoji>',
+    "premium": '<tg-emoji emoji-id="5796417932024092645">💎</tg-emoji>',
 }
 
 def active_giveaway(chat_id):
@@ -404,17 +408,17 @@ async def group_handler(message: Message):
             f"{PREMIUM_EMOJI['game']} <b>XYRON EXCLUSIVE GIVEAWAY</b> {PREMIUM_EMOJI['game']}\n\n"
             "A premium community challenge starts now.\n"
             "Stay active, engage with members, earn points, and rise through the leaderboard.\n\n"
-            f"{PREMIUM_EMOJI['speaker']} <b>POINTS SYSTEM</b>\n"
+            f"{PREMIUM_EMOJI['points']} <b>POINTS SYSTEM</b>\n"
             "▫️ Normal message — <b>+0.5 points</b>\n"
             "▫️ Reply to a member — <b>+1.4 points</b>\n"
             f"{PREMIUM_EMOJI['people']} Main community bonus — <b>1.2× points</b> for everyone\n\n"
-            "👑 <b>EXCLUSIVE REWARDS</b>\n"
-            "🥇 <b>1st Place</b> — Premium\n"
+            f"{PREMIUM_EMOJI['rewards']} <b>EXCLUSIVE REWARDS</b>\n"
+            f"🥇 <b>1st Place</b> — {PREMIUM_EMOJI['premium']} Premium\n"
             "🥈 <b>2nd Place</b> — 100 Telegram Stars ⭐\n"
             "🥉 <b>3rd Place</b> — 70 Telegram Stars ✨\n\n"
             f"{PREMIUM_EMOJI['timer']} <b>GIVEAWAY ENDS:</b> {format_ist(started + duration)}\n\n"
-            f"{PREMIUM_EMOJI['tick']} Ready to participate? Tap the button below, join the required communities, and complete verification.\n\n"
-            "🏆 <b>Stay active. Earn more. Claim your reward.</b>\n"
+            f"{PREMIUM_EMOJI['participation']} Ready to participate? Tap the button below, join the required communities, and complete verification.\n\n"
+            f"{PREMIUM_EMOJI['winner']} <b>Stay active. Earn more. Claim your reward.</b>\n"
             "📊 Use <code>/prize</code> in this giveaway group to view the leaderboard."
         )
         await owner_dm(
