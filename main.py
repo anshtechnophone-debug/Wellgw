@@ -115,7 +115,7 @@ def font(size, bold=False):
     return ImageFont.load_default()
 
 def render_leaderboard(title, subtitle, rows, footer):
-    width, height = 1080, max(650, 380 + len(rows) * 78)
+    width, height = 1080, max(720, 430 + len(rows) * 86)
     im = Image.new("RGB", (width, height), "#11162e")
     d = ImageDraw.Draw(im)
     for y in range(height):
@@ -330,7 +330,7 @@ async def group_handler(message: Message):
     user = message.from_user
     if not user or user.is_bot or message.sender_chat:
         return
-    if (message.text or "").strip().lower() == "giveaway start":
+    if " ".join((message.text or "").strip().lower().split()[:2]) == "giveaway start":
         if not is_owner(user.id):
             return
         old = active_giveaway(message.chat.id)
