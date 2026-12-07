@@ -471,7 +471,9 @@ async def private_handler(message: Message):
         await message.answer(
             "OWNER COMMANDS\n\n"
             "Send 'giveaway start' in a group where the bot is admin.\n"
-            "/prize — image leaderboard\n"
+            "/prize — image leaderboard with prizes\n"
+            "/time — countdown image and end time\n"
+            "/settime 3d — change deadline (maximum 90d)\n"
             "/score — your score; reply to a user's message with /score to inspect them\n"
             "/giveaway — active giveaway details\n"
             "/endgiveaway — end the latest active giveaway\n"
@@ -479,14 +481,23 @@ async def private_handler(message: Message):
         )
         return
     active = db.execute("SELECT * FROM giveaways WHERE status='active' ORDER BY id DESC LIMIT 1").fetchone()
-    if command.startswith(("/prize", "/score", "/rank", "/giveaway", "/endgiveaway")) and not active:
+    if command.startswith(("/prize", "/score", "/rank", "/giveaway", "/endgiveaway", "/time", "/settime")) and not active:
         await message.answer("There is no active giveaway.")
         return
     if command.startswith("/giveaway"):
-        await message.answer(
-            f"🎉 Giveaway #{active['id']}\nGroup: {active['host_chat_title']}\n"
-            f"Started: {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(active['started_at']))}\nStatus: ACTIVE"
-        )
+        await message.answer(f"Giveaway #{active['id']}\nGroup: {active['host_chat_title']}\nStarted: {format_ist(active['started_at'])}\nEnds: {format_ist(active['end_at'])}\nStatus: ACTIVE")
+    elif command.startswith("/time"):
+        await message.answer_photo(BufferedInputFile(render_countdown(active), filename=f"time-{active['id']}.png"))
+    elif command.startswith("/settime"):
+        args = command.split()
+        duration = parse_duration(args[1]) if len(args) == 2 else None
+        if duration is None:
+            await message.answer("Usage: /settime 3d (e.g. 12h, 3d; maximum 90d).")
+            return
+        end_at = int(time.time()) + duration
+        db.execute("UPDATE giveaways SET end_at=? WHERE id=? AND status='active'", (end_at, active["id"]))
+        db.commit()
+        await message.answer("Deadline updated: " + format_ist(end_at))
     elif command.startswith("/endgiveaway"):
         db.execute("UPDATE giveaways SET status='ended',ended_at=? WHERE id=?", (int(time.time()), active["id"]))
         db.commit()
