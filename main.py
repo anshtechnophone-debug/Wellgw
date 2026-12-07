@@ -206,7 +206,7 @@ async def start_handler(message: Message):
             return
         await message.answer(
             "🎉 GIVEAWAY ENTRY\n\nComplete the required membership checks, then press VERIFY & JOIN.\n\n"
-            "1. Join @xyronschannel\n2. Join the main community group"
+            "1. Join @xyronschannel\n2. Join the main community group",
             reply_markup=verify_keyboard(gid)
         )
         return
