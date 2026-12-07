@@ -115,7 +115,7 @@ def font(size, bold=False):
     return ImageFont.load_default()
 
 def render_leaderboard(title, subtitle, rows, footer):
-    width, height = 1080, max(560, 270 + len(rows) * 86)
+    width, height = 1080, max(650, 380 + len(rows) * 78)
     im = Image.new("RGB", (width, height), "#11162e")
     d = ImageDraw.Draw(im)
     for y in range(height):
@@ -127,7 +127,10 @@ def render_leaderboard(title, subtitle, rows, footer):
     d.text((72, 62), title, font=font(48, True), fill="#ffffff")
     d.text((76, 130), subtitle[:78], font=font(24), fill="#b9c5ef")
     d.line((72, 188, width-72, 188), fill="#46517d", width=2)
-    y = 214
+    d.text((76, 204), "PRIZES", font=font(20, True), fill="#ffd36e")
+    d.text((76, 238), "1st: Premium  |  2nd: 100 Telegram Stars  |  3rd: 70 Telegram Stars", font=font(21, True), fill="#ffffff")
+    d.line((72, 282, width-72, 282), fill="#46517d", width=2)
+    y = 306
     for i, (rank, name, points) in enumerate(rows):
         d.rounded_rectangle((66, y, width-66, y+68), radius=18, fill="#252e51" if i % 2 == 0 else "#202744")
         d.text((90, y+17), rank, font=font(27, True), fill="#ffd36e" if i < 3 else "#b6c0e4")
@@ -393,6 +396,22 @@ async def group_handler(message: Message):
     if not giveaway:
         return
     command = raw_text.split()[0].split("@")[0].lower() if raw_text.startswith("/") else ""
+    if command == "/time":
+        await message.reply_photo(BufferedInputFile(render_countdown(giveaway), filename=f"time-{giveaway['id']}.png"))
+        return
+    if command == "/settime":
+        if not is_owner(user.id):
+            return
+        args = raw_text.split()
+        duration = parse_duration(args[1]) if len(args) == 2 else None
+        if duration is None:
+            await message.reply("Usage: /settime 3d (max 90d).")
+            return
+        end_at = int(time.time()) + duration
+        db.execute("UPDATE giveaways SET end_at=? WHERE id=? AND status='active'", (end_at, giveaway["id"]))
+        db.commit()
+        await message.reply("Deadline updated: " + format_ist(end_at))
+        return
     if command in ("/score", "/rank"):
         target = message.reply_to_message.from_user if message.reply_to_message else user
         if not target or target.is_bot:
@@ -505,7 +524,12 @@ async def main():
     if not BOT_USERNAME:
         raise RuntimeError("Bot needs a public username.")
     log.info("Wellgw starting as @%s", BOT_USERNAME)
-    await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+    expiry_task = asyncio.create_task(expiry_worker())
+    try:
+        await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+    finally:
+        expiry_task.cancel()
+        await asyncio.gather(expiry_task, return_exceptions=True)
 
 if __name__ == "__main__":
     asyncio.run(main())
