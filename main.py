@@ -444,7 +444,8 @@ async def group_handler(message: Message):
             return
         db.execute("UPDATE giveaways SET status='ended',ended_at=? WHERE id=?", (int(time.time()), giveaway["id"]))
         db.commit()
-        await owner_dm(f"🏁 Giveaway #{giveaway['id']} has ended in {giveaway['host_chat_title']}.")
+        await finish_giveaway(giveaway)
+        await owner_dm(f"Giveaway #{giveaway['id']} has ended in {giveaway['host_chat_title']}.")
         return
     participant = get_score(giveaway["id"], user.id)
     if not participant:
@@ -501,7 +502,8 @@ async def private_handler(message: Message):
     elif command.startswith("/endgiveaway"):
         db.execute("UPDATE giveaways SET status='ended',ended_at=? WHERE id=?", (int(time.time()), active["id"]))
         db.commit()
-        await message.answer(f"🏁 Giveaway #{active['id']} ended. Use /prize for the final leaderboard.")
+        await finish_giveaway(active)
+        await message.answer(f"Giveaway #{active['id']} ended. Final leaderboard sent to the group.")
     elif command.startswith(("/score", "/rank")):
         target = message.reply_to_message.from_user if message.reply_to_message else message.from_user
         if not target:
