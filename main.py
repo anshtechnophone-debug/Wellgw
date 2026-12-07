@@ -114,6 +114,41 @@ def font(size, bold=False):
             return ImageFont.truetype(p, size)
     return ImageFont.load_default()
 
+async def get_profile_photo(user_id):
+    try:
+        photos = await bot.get_user_profile_photos(user_id, limit=1)
+        if not photos.photos:
+            return None
+        photo = photos.photos[0][-1]
+        data = io.BytesIO()
+        await bot.download(photo.file_id, destination=data)
+        data.seek(0)
+        return Image.open(data).convert("RGB")
+    except Exception:
+        log.debug("Could not fetch profile photo for %s", user_id, exc_info=True)
+        return None
+
+async def attach_profile_photos(records, rows):
+    enriched = []
+    for record, row in zip(records, rows):
+        avatar = await get_profile_photo(record["user_id"])
+        enriched.append((*row, avatar))
+    return enriched
+
+def paste_avatar(canvas, avatar, box):
+    x1, y1, x2, y2 = box
+    size = x2 - x1
+    if avatar is None:
+        return
+    avatar = avatar.copy()
+    side = min(avatar.size)
+    left = (avatar.width - side) // 2
+    top = (avatar.height - side) // 2
+    avatar = avatar.crop((left, top, left + side, top + side)).resize((size, size), Image.Resampling.LANCZOS)
+    mask = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, size - 1, size - 1), fill=255)
+    canvas.paste(avatar, (x1, y1), mask)
+
 def render_leaderboard(title, subtitle, rows, footer):
     width, height = 1080, max(720, 430 + len(rows) * 86)
     im = Image.new("RGB", (width, height), "#11162e")
@@ -131,10 +166,14 @@ def render_leaderboard(title, subtitle, rows, footer):
     d.text((76, 238), "1st: Premium  |  2nd: 100 Telegram Stars  |  3rd: 70 Telegram Stars", font=font(21, True), fill="#ffffff")
     d.line((72, 282, width-72, 282), fill="#46517d", width=2)
     y = 306
-    for i, (rank, name, points) in enumerate(rows):
+    for i, row in enumerate(rows):
+        rank, name, points = row[:3]
+        avatar = row[3] if len(row) > 3 else None
         d.rounded_rectangle((66, y, width-66, y+68), radius=18, fill="#252e51" if i % 2 == 0 else "#202744")
         d.text((90, y+17), rank, font=font(27, True), fill="#ffd36e" if i < 3 else "#b6c0e4")
-        d.text((205, y+18), name[:26], font=font(25, True), fill="#ffffff")
+        if avatar is not None:
+            paste_avatar(im, avatar, (150, y+5, 208, y+63))
+        d.text((225, y+18), name[:24], font=font(25, True), fill="#ffffff")
         d.text((width-260, y+18), points, font=font(25, True), fill="#7cf0d2")
         y += 82
     d.text((76, height-82), footer[:90], font=font(20), fill="#aab5d9")
@@ -142,7 +181,7 @@ def render_leaderboard(title, subtitle, rows, footer):
     im.save(out, format="PNG", optimize=True)
     return out.getvalue()
 
-def render_score_card(name, points, messages, replies, rank, giveaway_title, username=""):
+def render_score_card(name, points, messages, replies, rank, giveaway_title, username="", avatar=None):
     width, height = 1200, 520
     im = Image.new("RGB", (width, height), "#1b1448")
     d = ImageDraw.Draw(im)
@@ -158,9 +197,12 @@ def render_score_card(name, points, messages, replies, rank, giveaway_title, use
 
     # Header: profile identity and current giveaway points.
     d.rounded_rectangle((58, 48, 146, 136), radius=28, fill="#493b91", outline="#9c8cff", width=2)
+    if avatar is not None:
+        paste_avatar(im, avatar, (58, 48, 146, 136))
     initials = "".join(part[0] for part in clean_name(name).split()[:2]).upper() or "?"
     box = d.textbbox((0, 0), initials, font=font(34, True))
-    d.text((102 - (box[2]-box[0])/2, 92 - (box[3]-box[1])/2 - box[1]), initials, font=font(34, True), fill="#ffffff")
+    if avatar is None:
+        d.text((102 - (box[2]-box[0])/2, 92 - (box[3]-box[1])/2 - box[1]), initials, font=font(34, True), fill="#ffffff")
     d.text((174, 50), clean_name(name), font=font(38, True), fill="#ffffff")
     handle = "@" + username.lstrip("@") if username else "Telegram member"
     d.text((176, 101), handle[:38], font=font(21), fill="#bdb5f0")
@@ -420,14 +462,16 @@ async def group_handler(message: Message):
         if not score:
             await message.reply("No verified entry or score found for this member.")
             return
+        avatar = await get_profile_photo(target.id)
         card = render_score_card(
             target.full_name, score["points"], score["messages"], score["replies"],
-            user_rank(giveaway["id"], target.id), f"{giveaway['host_chat_title']} • Giveaway #{giveaway['id']}", target.username
+            user_rank(giveaway["id"], target.id), f"{giveaway['host_chat_title']} • Giveaway #{giveaway['id']}", target.username, avatar
         )
         await message.reply_photo(BufferedInputFile(card, filename=f"rank-{target.id}.png"))
         return
     if command == "/prize":
-        _, rows = top_rows(giveaway["id"], 10)
+        records, rows = top_rows(giveaway["id"], 10)
+        rows = await attach_profile_photos(records, rows)
         if not rows:
             rows = [("—", "No participants yet", "0 pts")]
         card = render_leaderboard(
@@ -513,13 +557,15 @@ async def private_handler(message: Message):
         if not score:
             await message.answer("No verified entry or score found for this user.")
             return
+        avatar = await get_profile_photo(target.id)
         card = render_score_card(
             target.full_name, score["points"], score["messages"], score["replies"],
-            user_rank(active["id"], target.id), f"{active['host_chat_title']} • Giveaway #{active['id']}", target.username
+            user_rank(active["id"], target.id), f"{active['host_chat_title']} • Giveaway #{active['id']}", target.username, avatar
         )
         await message.answer_photo(BufferedInputFile(card, filename=f"rank-{target.id}.png"))
     elif command.startswith("/prize"):
-        _, rows = top_rows(active["id"], 10)
+        records, rows = top_rows(active["id"], 10)
+        rows = await attach_profile_photos(records, rows)
         if not rows:
             rows = [("—", "No participants yet", "0 pts")]
         card = render_leaderboard(
