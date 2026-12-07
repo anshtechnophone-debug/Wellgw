@@ -72,6 +72,11 @@ PREMIUM_EMOJI = {
     "participation": '<tg-emoji emoji-id="5258362837411045098">🚀</tg-emoji>',
     "winner": '<tg-emoji emoji-id="5413566144986503832">🏆</tg-emoji>',
     "premium": '<tg-emoji emoji-id="5796417932024092645">💎</tg-emoji>',
+    "top": '<tg-emoji emoji-id="5287686383027114707">🔝</tg-emoji>',
+    "first": '<tg-emoji emoji-id="5292129165917592808">🥇</tg-emoji>',
+    "second": '<tg-emoji emoji-id="5292016959896985319">🥈</tg-emoji>',
+    "third": '<tg-emoji emoji-id="5289763107088930784">🥉</tg-emoji>',
+    "star": '<tg-emoji emoji-id="5789570564448326827">⭐</tg-emoji>',
 }
 
 def active_giveaway(chat_id):
@@ -286,10 +291,15 @@ async def finish_giveaway(giveaway):
     if not rows:
         rows = [("—", "No participants", "0 pts")]
     image_data = render_leaderboard("GIVEAWAY FINAL RESULTS", f"{giveaway['host_chat_title']} • Giveaway #{giveaway['id']}", rows, "Final leaderboard")
-    caption = "GIVEAWAY ENDED\n\n🥇 1st: Premium\n🥈 2nd: 100 Telegram Stars\n🥉 3rd: 70 Telegram Stars"
+    caption = (
+        f"{PREMIUM_EMOJI['top']} <b>GIVEAWAY ENDED</b>\n\n"
+        f"{PREMIUM_EMOJI['first']} <b>1st:</b> {PREMIUM_EMOJI['premium']} Premium\n"
+        f"{PREMIUM_EMOJI['second']} <b>2nd:</b> 100 Telegram Stars {PREMIUM_EMOJI['star']}\n"
+        f"{PREMIUM_EMOJI['third']} <b>3rd:</b> 70 Telegram Stars {PREMIUM_EMOJI['star']}"
+    )
     for chat_id in (giveaway["host_chat_id"], OWNER_ID):
         try:
-            await bot.send_photo(chat_id, BufferedInputFile(image_data, filename=f"giveaway-{giveaway['id']}-final.png"), caption=caption)
+            await bot.send_photo(chat_id, BufferedInputFile(image_data, filename=f"giveaway-{giveaway['id']}-final.png"), caption=caption, parse_mode="HTML")
         except Exception:
             log.exception("Final leaderboard delivery failed for %s", chat_id)
 
@@ -413,13 +423,13 @@ async def group_handler(message: Message):
             "▫️ Reply to a member — <b>+1.4 points</b>\n"
             f"{PREMIUM_EMOJI['people']} Main community bonus — <b>1.2× points</b> for everyone\n\n"
             f"{PREMIUM_EMOJI['rewards']} <b>EXCLUSIVE REWARDS</b>\n"
-            f"🥇 <b>1st Place</b> — {PREMIUM_EMOJI['premium']} Premium\n"
-            "🥈 <b>2nd Place</b> — 100 Telegram Stars ⭐\n"
-            "🥉 <b>3rd Place</b> — 70 Telegram Stars ✨\n\n"
+            f"{PREMIUM_EMOJI['first']} <b>1st Place</b> — {PREMIUM_EMOJI['premium']} Premium\n"
+            f"{PREMIUM_EMOJI['second']} <b>2nd Place</b> — 100 Telegram Stars {PREMIUM_EMOJI['star']}\n"
+            f"{PREMIUM_EMOJI['third']} <b>3rd Place</b> — 70 Telegram Stars {PREMIUM_EMOJI['star']}\n\n"
             f"{PREMIUM_EMOJI['timer']} <b>GIVEAWAY ENDS:</b> {format_ist(started + duration)}\n\n"
             f"{PREMIUM_EMOJI['participation']} Ready to participate? Tap the button below, join the required communities, and complete verification.\n\n"
             f"{PREMIUM_EMOJI['winner']} <b>Stay active. Earn more. Claim your reward.</b>\n"
-            "📊 Use <code>/prize</code> in this giveaway group to view the leaderboard."
+            f"{PREMIUM_EMOJI['top']} Use <code>/prize</code> in this giveaway group to view the leaderboard."
         )
         await owner_dm(
             f"✅ Giveaway #{gid} has started in {message.chat.title}.\n\n"
