@@ -64,7 +64,7 @@ BOT_USERNAME = ""
 # Premium custom emoji IDs supplied for the XYRON giveaway bot.
 # The giveaway-title emoji remains standard until its custom ID is provided.
 PREMIUM_EMOJI = {
-    "entry": "5208541126583136130",
+    "entry": '<tg-emoji emoji-id="5208541126583136130">🎉</tg-emoji>',
     "game": "🎮",
     "points": '<tg-emoji emoji-id="5456140674028019486">⚡</tg-emoji>',
     "people": '<tg-emoji emoji-id="5350323906899112768">👥</tg-emoji>',
