@@ -4,6 +4,7 @@ import logging
 import os
 import sqlite3
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from aiogram import Bot, Dispatcher, F
@@ -51,6 +52,10 @@ CREATE TABLE IF NOT EXISTS counted_messages (
  PRIMARY KEY(giveaway_id,chat_id,message_id)
 );
 """)
+columns = {row["name"] for row in db.execute("PRAGMA table_info(giveaways)").fetchall()}
+if "end_at" not in columns:
+    db.execute("ALTER TABLE giveaways ADD COLUMN end_at INTEGER")
+db.execute("UPDATE giveaways SET end_at=started_at+604800 WHERE status='active' AND end_at IS NULL")
 db.commit()
 bot = Bot(BOT_TOKEN)
 dp = Dispatcher()
@@ -61,6 +66,21 @@ def active_giveaway(chat_id):
 
 def get_score(gid, uid):
     return db.execute("SELECT * FROM scores WHERE giveaway_id=? AND user_id=?", (gid, uid)).fetchone()
+
+DEFAULT_DURATION = 604800
+IST = timezone(timedelta(hours=5, minutes=30))
+
+def parse_duration(value):
+    try:
+        amount, unit = int(value[:-1]), value[-1].lower()
+    except (ValueError, TypeError, IndexError):
+        return None
+    factor = {"m": 60, "h": 3600, "d": 86400}.get(unit)
+    seconds = amount * factor if factor and amount > 0 else None
+    return seconds if seconds and seconds <= 7776000 else None
+
+def format_ist(timestamp):
+    return datetime.fromtimestamp(timestamp, IST).strftime("%d %b %Y, %I:%M %p IST")
 
 def fmt_points(v):
     return f"{v:.1f}".rstrip("0").rstrip(".")
