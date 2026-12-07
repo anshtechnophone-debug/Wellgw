@@ -61,6 +61,15 @@ bot = Bot(BOT_TOKEN)
 dp = Dispatcher()
 BOT_USERNAME = ""
 
+# Premium custom emoji IDs copied from the XYRON Who's the Spy bot.
+PREMIUM_EMOJI = {
+    "game": '<tg-emoji emoji-id="4972415571384599106">🎮</tg-emoji>',
+    "people": '<tg-emoji emoji-id="5262824294819317210">👥</tg-emoji>',
+    "timer": '<tg-emoji emoji-id="5222175229681343920">⏳</tg-emoji>',
+    "tick": '<tg-emoji emoji-id="5780463361175066565">✅</tg-emoji>',
+    "speaker": '<tg-emoji emoji-id="5361597938353067179">📢</tg-emoji>',
+}
+
 def active_giveaway(chat_id):
     return db.execute("SELECT * FROM giveaways WHERE host_chat_id=? AND status='active' ORDER BY id DESC LIMIT 1", (chat_id,)).fetchone()
 
@@ -294,9 +303,9 @@ async def expiry_worker():
             log.exception("Expiry worker error")
         await asyncio.sleep(20)
 
-async def owner_dm(text, markup=None):
+async def owner_dm(text, markup=None, parse_mode=None):
     try:
-        await bot.send_message(OWNER_ID, text, reply_markup=markup)
+        await bot.send_message(OWNER_ID, text, reply_markup=markup, parse_mode=parse_mode)
     except Exception:
         log.exception("Owner DM failed. Owner must start the bot privately first.")
 
@@ -392,27 +401,27 @@ async def group_handler(message: Message):
         db.commit()
         gid = cur.lastrowid
         announcement = (
-            "✦ 💎 XYRON EXCLUSIVE GIVEAWAY 💎 ✦\n\n"
-            "A premium community challenge starts now.\n"
-            "Stay active, engage with members, earn points, and rise through the leaderboard.\n\n"
-            "⚡ POINTS SYSTEM\n"
-            "▫️ Normal message — +0.5 points\n"
-            "▫️ Reply to a member — +1.4 points\n"
-            "✨ Main community bonus — 1.2× points for everyone\n\n"
-            "👑 EXCLUSIVE REWARDS\n"
-            "🥇 1st Place — Premium\n"
-            "🥈 2nd Place — 100 Telegram Stars ⭐\n"
-            "🥉 3rd Place — 70 Telegram Stars ✨\n\n"
-            f"⏳ GIVEAWAY ENDS: {format_ist(started + duration)}\n\n"
-            "🚀 Ready to participate? Tap the button below, join the required communities, and complete verification.\n\n"
-            "🏆 Stay active. Earn more. Claim your reward.\n"
-            "📊 Use /prize in this giveaway group to view the leaderboard."
+            f"{PREMIUM_EMOJI['game']} <b>XYRON EXCLUSIVE GIVEAWAY</b> {PREMIUM_EMOJI['game']}\\n\\n"
+            "A premium community challenge starts now.\\n"
+            "Stay active, engage with members, earn points, and rise through the leaderboard.\\n\\n"
+            f"{PREMIUM_EMOJI['speaker']} <b>POINTS SYSTEM</b>\\n"
+            "▫️ Normal message — <b>+0.5 points</b>\\n"
+            "▫️ Reply to a member — <b>+1.4 points</b>\\n"
+            f"{PREMIUM_EMOJI['people']} Main community bonus — <b>1.2× points</b> for everyone\\n\\n"
+            "👑 <b>EXCLUSIVE REWARDS</b>\\n"
+            "🥇 <b>1st Place</b> — Premium\\n"
+            "🥈 <b>2nd Place</b> — 100 Telegram Stars ⭐\\n"
+            "🥉 <b>3rd Place</b> — 70 Telegram Stars ✨\\n\\n"
+            f"{PREMIUM_EMOJI['timer']} <b>GIVEAWAY ENDS:</b> {format_ist(started + duration)}\\n\\n"
+            f"{PREMIUM_EMOJI['tick']} Ready to participate? Tap the button below, join the required communities, and complete verification.\\n\\n"
+            "🏆 <b>Stay active. Earn more. Claim your reward.</b>\\n"
+            "📊 Use <code>/prize</code> in this giveaway group to view the leaderboard."
         )
         await owner_dm(
             f"✅ Giveaway #{gid} has started in {message.chat.title}.\n\n"
             "Forward the announcement below to that group and pin it."
         )
-        await owner_dm(announcement, join_keyboard(gid))
+        await owner_dm(announcement, join_keyboard(gid), parse_mode="HTML")
         return
 
     raw_text = (message.text or "").strip()
